@@ -253,9 +253,25 @@
     const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
   }
-  function hardTags(date) {
+  function hardOld(date) {
     const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
     return h.map((id, i) => `${id}|${date}:h${i}`);
+  }
+  // 2026-12-01 からの上級は、前の2日の上級に出た種類を避ける（それより前の日は変えない）。
+  // 前のやり方では上級の23%が前の日の上級と同じ種類で、答えの決まった問い（提案された年・表が合わない所など）が続けて出た（2026-11-30 おもしろさの見直し）
+  const NEW_HARD = "2026-12-01", hmemo = {};
+  const dayAdd = (date, n) => new Date(Date.parse(date + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  function hardTags(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date)) || isNaN(Date.parse(date)) || date < NEW_HARD) return hardOld(date);
+    if (hmemo[date]) return hmemo[date].slice();
+    let d = NEW_HARD; while (hmemo[d] && d < date) d = dayAdd(d, 1); // 覚えている日の次から、1日ずつ作る（前の日を呼び返さない）
+    for (; d <= date; d = dayAdd(d, 1)) {
+      const kOf = (x) => (x < NEW_HARD ? hardOld(x) : hmemo[x]).map((t) => t.split("|")[0]);
+      const recent = new Set([...kOf(dayAdd(d, -1)), ...kOf(dayAdd(d, -2))]);
+      const dh = dailyTags(d)[4].split("|")[0], R = rng(seedOf("hard:" + d));
+      hmemo[d] = pickN(R, kindsOf(2).filter((x) => x !== dh && !recent.has(x)), 3).map((id, i) => `${id}|${d}:h${i}`);
+    }
+    return hmemo[date].slice();
   }
 
   const AKK = { KINDS, BY, GROUPS, LV, SRC, MEDIA, PLACES, TABLE, WS, SUN, SPORT, CANS, tableOf, ono, raw, wbgt, grpOf, sportOf, rangeOf, pairs, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN, sceneSvg, pairSvg, labSvg };
