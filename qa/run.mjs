@@ -20,7 +20,7 @@ const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail: 
 const firstClose = async (q) => { if (await q.locator("#howto[open]").count()) await q.click("#howto-ok"); if (await q.evaluate(() => !!(window.Core && Core.coach && Core.coach.active()))) { await q.evaluate(() => { Core.coach.leave(); scrollTo(0, 0); }); await q.waitForTimeout(100); } }; // はじめての練習の吹き出しをやめてホームへ（sync-template の migrateFirstQa が足した）
 const G = createRequire(import.meta.url)(path.join(root, "data.js"));
 
-const PINS = "cin3:3:29.75.60:0:1rhch2e,nin36:1:95:2:i1cc1b,nkg28:3:55:1:195q2rs,nhn33:2:55:0:19btjki,nhn25:1:45:1:mg632b,nhn36:0:85:0:hrj4rb,y1954:1:1.2.3:1yh584p,shikinai:1:1.3.0:1260sjm;nin33:2:70:0:1jbgb4y,alert33:0:2.3:j9fmbp,nkg34:1:35:0:hgmiym,nhn33:3:75:1:1g7bc71,shikigai:1:3.1.2:1pq5xtx,nin35:3:80:1:lhcc4,nkg36:1:60:1:1dmyrj3,nhn36:0:85:0:hrj4rb;nhn30:0:45:0:1oschg2,nin33:0:85:0:1cxsd5w,chn3:3:34.90.75:1:1ib2vgf,cin2:3:25.30.75:0:1ib2vgf,hyo:0:0.3.2:nnei8i,nkg36:3:40:2:kb1xg3,nin23:0:40:2:18bemil,nhn36:2:90:0:77smft"; // 過去の日の問題の印（変わったら過去の日の問題が変わった印。種類・言い方・選び肢は足すだけでも変わる）
+const PINS = "cin3:3:29.75.60:0:1rhch2e,nin36:1:95:2:i1cc1b,nkg28:3:55:1:195q2rs,nhn33:2:55:0:19btjki,nhn25:1:45:1:mg632b,nhn36:0:85:0:hrj4rb,y1954:1:1.2.3:1yh584p,shikinai:1:1.3.0:1260sjm;nin33:2:70:0:1jbgb4y,alert33:0:2.3:j9fmbp,nkg34:1:35:0:hgmiym,nhn33:3:75:1:1g7bc71,shikigai:1:3.1.2:1pq5xtx,nin35:3:80:1:lhcc4,nkg36:1:60:1:1dmyrj3,nhn36:0:85:0:hrj4rb;nhn30:0:45:0:1oschg2,nin33:0:85:0:1cxsd5w,chn3:3:34.90.75:1:1ib2vgf,cin2:3:25.30.75:0:1ib2vgf,hyo:0:0.3.2:nnei8i,nkg36:3:40:2:kb1xg3,anzen21:2:2.1.0:1g1jp85,nhn25:0:60:2:1ctsixi"; // 過去の日の問題の印（変わったら過去の日の問題が変わった印。種類・言い方・選び肢は足すだけでも変わる）。2027-01-01 の上級3問は 2026-11-30 に作り直した（12/8 から上級は前の2日の上級の種類を避けるため。12/7 までの日は変えていない）
 // ---- 1. 問題の作り方（ブラウザを使わない）----
 // 室内用のWBGT簡易推定図 Ver.4（日本生気象学会「日常生活における熱中症予防指針 Ver.4」 https://www.city.bunkyo.lg.jp/documents/2725/ver4.pdf ）。
 // data.js とは別に書き写した（2026-11-27 に読んだ。共有フォルダ games/atsusa-keisan-research.md）。行＝気温、列＝湿度 20,25,…,100%
@@ -130,6 +130,15 @@ const SRCOK = /^https:\/\/(www\.wbgt\.env\.go\.jp\/|www\.city\.bunkyo\.lg\.jp\/d
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-27 に作ったもの）
   // 1問目だけでなく、いくつかの日の5問と上級3問の全部（種類と言い方・選び肢の印）を見る（種類や言い方を足すと、全部の日の問題が変わるため。shigaisen-yomi #1 の CodeRabbit）
   const snap = ["2026-11-27", "2026-11-28", "2027-01-01"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}:${G.seedOf(JSON.stringify([P.q, P.opts, P.ans])).toString(36)}`; }).join(",")).join(";"); // 問いと並べた選び肢と答えの印も見る（選び肢の言葉を替えても気づく。PR #1 の CodeRabbit）
+  // 上級が続けて同じ種類にならない（2026-11-30 おもしろさの見直し：上級の23%が前の日の上級と同じ種類で、答えの決まった問いが続いた）
+  {
+    let rep = 0, n = 0, prev = [];
+    for (let i = 0; i < 365 * 3; i++) {
+      const d = new Date(Date.parse("2026-12-08") + i * 864e5).toISOString().slice(0, 10), hk = G.hardTags(d).map((t) => t.split("|")[0]);
+      const near = new Set(prev.slice(-2).flat()); for (const k of hk) { n++; if (near.has(k)) rep++; } prev.push(hk);
+    }
+    check("2026-12-08 から3年、上級の3問は前の2日の上級と同じ種類にならない", rep === 0, `${rep}/${n}`);
+  }
   check("過去の日（2026-11-27・11-28・2027-01-01）の5問と上級3問が作ったときのまま（種類・言い方を足す・並べ替える・消すと変わる）", snap === PINS, snap);
 }
 
